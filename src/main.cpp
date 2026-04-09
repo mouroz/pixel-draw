@@ -14,6 +14,7 @@
 #include "canvas_manager.hpp"
 #include "enum_algorithm_selection.hpp"
 #include "enum_tool.hpp"
+#include "selection_data.hpp"
 
 void draw_pixel_canvas(canvasManager& canvas, const GLuint texture) {
     ImVec2 avail = ImGui::GetContentRegionAvail();
@@ -97,12 +98,12 @@ void draw_pixel_canvas(canvasManager& canvas, const GLuint texture) {
 
             if (held) {
                 canvas.canvas_mouse_click_event(pixel_x, pixel_y);
-                std::cout << "clock" << std::endl;
+                std::cout << pixel_x << "," << pixel_y << std::endl;
             }
             float x0 = std::floor(p0.x + pixel_x * zoom);
             float y0 = std::floor(p0.y + pixel_y * zoom);
 
-            draw_list->AddRectFilled(
+            draw_list->AddRectFilled( // Overwrite current pixel on image with hover pixel
                 ImVec2(x0, y0),
                 ImVec2(x0 + zoom, y0 + zoom),
                 IM_COL32(0, 0, 0, 90)
@@ -113,7 +114,7 @@ void draw_pixel_canvas(canvasManager& canvas, const GLuint texture) {
 }
 
 void draw_main_header(canvasManager& canvas) {
-     if (ImGui::BeginTable("buttons", 4, ImGuiTableFlags_SizingStretchSame)) {
+     if (ImGui::BeginTable("buttons", 3, ImGuiTableFlags_SizingStretchSame)) {
         ImVec2 size = ImVec2(-FLT_MIN, 0);
 
         ImGui::TableNextColumn();
@@ -172,30 +173,6 @@ void draw_main_header(canvasManager& canvas) {
         }
 
         ImGui::TableNextColumn();
-        { // Polygon
-            bool selected = (canvas.current_tool == tool::Polygon);
-            if (selected) 
-                ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-            
-            if (ImGui::Button("Polygon", size))  ImGui::OpenPopup("polygon_popup");
-
-            if (selected) ImGui::PopStyleColor();
-            
-
-            if (ImGui::BeginPopup("polygon_popup")) { 
-                auto algorithm = canvas.current_polygon_algorithm;
-
-                bool condition = (algorithm == polygonAlgorithm::Bresenham && selected);
-                if (ImGui::MenuItem("DDA", nullptr, condition, true)) {
-                    canvas.current_polygon_algorithm = polygonAlgorithm::Bresenham;
-                    canvas.current_tool = tool::Polygon; 
-                }
-                
-                ImGui::EndPopup(); 
-            }
-        }
-
-        ImGui::TableNextColumn();
         {
             if (ImGui::Button("Selection", size)) {
                 canvas.current_tool = tool::Selection;
@@ -206,17 +183,12 @@ void draw_main_header(canvasManager& canvas) {
     }
 }
 
-void draw_selection_header(canvasManager& canvas) {
+void draw_selection_header(canvasManager& canvas, selection& data) {
     if (ImGui::BeginTable("transform_header", 4, ImGuiTableFlags_SizingStretchSame)) {
-        // Example state
-        static float tx = 0.0f, ty = 0.0f;
-        static float rotation = 0.0f;
-        static bool reflect_x = false;
-        static bool reflect_y = false;
 
         ImGui::TableNextRow();
 
-        // 🔹 Column 1 — Translate
+        // Translate
         ImGui::TableNextColumn();
         {
             ImGui::Text("Translate");
@@ -225,35 +197,35 @@ void draw_selection_header(canvasManager& canvas) {
 
             ImGui::Text("X:");
             ImGui::SameLine();
-            ImGui::InputFloat("##tx", &tx);
+            ImGui::InputInt("##tx", &data.tx);
 
             ImGui::Text("Y:");
             ImGui::SameLine();
-            ImGui::InputFloat("##ty", &ty);
+            ImGui::InputInt("##ty", &data.ty);
 
             ImGui::PopItemWidth();
         }
 
-        // 🔹 Column 2 — Rotate
+        // Rotate
         ImGui::TableNextColumn();
-        {
+        { 
             ImGui::Text("Rotate Degrees");
 
             ImGui::PushItemWidth(-FLT_MIN);
-            ImGui::InputFloat("##rot", &rotation);
+            ImGui::InputFloat("##rot", &data.rotation);
             ImGui::PopItemWidth();
         }
 
-        // 🔹 Column 3 — Reflect
+        // Reflect
         ImGui::TableNextColumn();
         {
             ImGui::Text("Reflect");
 
-            ImGui::Checkbox("X", &reflect_x);
-            ImGui::Checkbox("Y", &reflect_y);
+            ImGui::Checkbox("X", &data.reflect_x);
+            ImGui::Checkbox("Y", &data.reflect_y);
         }
 
-        // 🔹 Column 4 — Actions
+        // Actions
         ImGui::TableNextColumn();
         {
             ImGui::Text("Actions");
@@ -275,9 +247,6 @@ void draw_selection_header(canvasManager& canvas) {
 
 volatile bool running = true;
 
-void handle_sigint(int) {
-
-}
 
 
 int main() {
@@ -304,6 +273,7 @@ int main() {
     auto canvas = canvasManager(W, H);
     auto texture = create_empty_texture(W, H);
     update_opengl_texture(texture, canvas.buffer);
+    selection op_transforms;
 
     while (running) {
         SDL_Event e;
@@ -332,7 +302,8 @@ int main() {
             ImGui::TableNextRow(ImGuiTableRowFlags_None, 1.0f);
             ImGui::TableNextColumn();  
             {
-                if (canvas.current_tool == tool::Selection) draw_selection_header(canvas);
+                if (canvas.current_tool == tool::Selection) 
+                    draw_selection_header(canvas, op_transforms);
                 else draw_main_header(canvas);
             }
 
@@ -340,7 +311,7 @@ int main() {
             ImGui::TableNextRow(); // right
             ImGui::TableNextColumn();  
             {   
-                if (canvas.consume_redrawn()) 
+                if (canvas.consume_dirty_shapes()) 
                     update_opengl_texture(texture, canvas.buffer);
 
                 draw_pixel_canvas(canvas, texture);

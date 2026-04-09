@@ -3,8 +3,9 @@
 enum struct tool {
     Line,
     Circle,
-    Polygon,
+    // Polygon,
     Selection,
+    Window,
     None
 };
 

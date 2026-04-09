@@ -3,6 +3,8 @@ project(PixelEditor)
 
 set(CMAKE_CXX_STANDARD 17)
 
+option(BUILD_STATIC "Build statically linked executable" OFF)
+
 set(LIB_DIR ${CMAKE_SOURCE_DIR}/lib)
 
 # SDL2
@@ -11,6 +13,7 @@ find_package(OpenGL REQUIRED)
 
 # ImGui
 set(IMGUI_DIR external/imgui)
+
 
 
 add_library(imgui
@@ -27,6 +30,7 @@ target_include_directories(imgui PUBLIC
     ${IMGUI_DIR}/backends 
 )
 
+target_link_libraries(imgui PUBLIC SDL2::SDL2)
 
 # Main executable
 add_executable(app 
@@ -39,15 +43,50 @@ add_executable(app
 
 target_include_directories(app PRIVATE
     ${LIB_DIR}
-)
-
-target_link_libraries(imgui
-    SDL2::SDL2
+    ${LIB_DIR}/shapes
+    ${CMAKE_SOURCE_DIR}/external/glm
 )
 
 
-target_link_libraries(app
-    imgui
-    SDL2::SDL2
-    GL
-)
+# -------------------------
+# Platform-specific linking
+# -------------------------
+if(WIN32)
+
+    target_link_libraries(app
+        imgui
+        SDL2::SDL2
+        opengl32
+        winmm
+        imm32
+        version
+    )
+
+    if(BUILD_STATIC)
+        target_link_options(app PRIVATE
+            -static
+            -static-libgcc
+            -static-libstdc++
+        )
+    else()
+
+        add_custom_command(TARGET app POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_FILE:SDL2::SDL2>
+            $<TARGET_FILE_DIR:app>
+        )
+    endif()
+
+else() 
+    target_link_libraries(app PRIVATE
+        imgui
+        SDL2::SDL2
+        GL
+    )
+
+    if(BUILD_STATIC) #Likely to fail
+        target_link_options(app PRIVATE -static)
+    endif()
+
+endif()
+

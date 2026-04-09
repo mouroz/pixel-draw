@@ -11,46 +11,68 @@
 #include "screen_buffer.hpp"
 #include "enum_algorithm_selection.hpp"
 #include "enum_tool.hpp"
-#include "shapes.hpp"
+#include "shapes/circle.hpp"
+#include "shapes/line.hpp"
+#include "selection.hpp"
 
 void clear_pixel_buffer(pixelBufferRGBA& buffer);
 void get_random_pixel_buffer(pixelBufferRGBA& buffer);
+
+enum currentHeadbarWindow {
+    ToolsButtons,
+    SelectionSubmit
+};
 
 class canvasManager {
 private:
     std::vector<line> lines;
     std::vector<circle> circles;
-    std::vector<polygon> polygons;
-
     std::vector<std::pair<int, int>> selected_pixels;
-    bool is_drawing = false;
+    selectedShapes selected_shapes;
     
-    bool redrawn = false;
+    bool is_tool_active = false;
+    bool dirty_shapes = false;
+
 
 
     void clear_buffer();
-    void redraw();
+    void redraw_shapes();
 
     // Tool-specific handlers
     void canvas_mouse_click_line_tool(int x, int y);
     void canvas_mouse_hover_line_tool(int x, int y);
     void non_canvas_mouse_click_line_tool();
+    void escape_key_line_tool();
 
     void canvas_mouse_click_circle_tool(int x, int y);
     void canvas_mouse_hover_circle_tool(int x, int y);
     void non_canvas_mouse_click_circle_tool();
+    void escape_key_circle_tool();
 
-    void canvas_mouse_click_polygon_tool(int x, int y);
-    void canvas_mouse_hover_polygon_tool(int x, int y);
-    void escape_key_polygon_tool();
-    void non_canvas_mouse_click_polygon_tool();
+    // void canvas_mouse_click_polygon_tool(int x, int y);
+    // void canvas_mouse_hover_polygon_tool(int x, int y);
+    // void escape_key_polygon_tool();
+    // void non_canvas_mouse_click_polygon_tool();
 
+    void canvas_mouse_click_selection_tool(int x, int y);
+    void canvas_mouse_hover_selection_tool(int x, int y);
+    void non_canvas_mouse_click_selection_tool();
+    void escape_key_selection_tool();
+
+
+    void canvas_mouse_click_window_tool(int x, int y);
+    void canvas_mouse_hover_window_tool(int x, int y);
+    void non_canvas_mouse_click_window_tool();
+    void escape_key_window_tool();
+
+    
 public:
     pixelBufferRGBA buffer;
 
     lineAlgorithm current_line_algorithm = lineAlgorithm::Bresenham;
     circleAlgorithm current_circle_algorithm = circleAlgorithm::Bresenham;
     polygonAlgorithm current_polygon_algorithm = polygonAlgorithm::Bresenham;
+    currentHeadbarWindow current_window = currentHeadbarWindow::ToolsButtons;
     tool current_tool = tool::None;
     
     canvasManager(int w, int h);
@@ -61,17 +83,6 @@ public:
     void canvas_mouse_click_event(int local_x, int local_y);
     void canvas_mouse_hover_event(int local_x, int local_y);
     void escape_key_event();
-    bool consume_redrawn();
+    bool consume_dirty_shapes();
 
-    // Getters and Setters for interfaces that can't access variables directly
-    void set_current_tool(tool t) { current_tool = t; }
-    void set_current_line_algorithm(lineAlgorithm a) { current_line_algorithm = a; }
-    void set_current_circle_algorithm(circleAlgorithm a) { current_circle_algorithm = a; }
-    void set_current_polygon_algorithm(polygonAlgorithm a) { current_polygon_algorithm = a; }
-
-    void get_current_tool(tool& t) const { t = current_tool; }
-    void get_current_line_algorithm(lineAlgorithm& a) const { a = current_line_algorithm; }
-    void get_current_circle_algorithm(circleAlgorithm& a) const { a = current_circle_algorithm; }
-    void get_current_polygon_algorithm(polygonAlgorithm& a) const { a = current_polygon_algorithm; }
-    
 };

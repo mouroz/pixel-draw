@@ -6,7 +6,8 @@
 #include "screen_buffer.hpp"
 #include "enum_algorithm_selection.hpp"
 #include "enum_tool.hpp"
-#include "shapes.hpp"
+#include "shapes/circle.hpp"
+#include "shapes/line.hpp"
 #include "canvas_manager.hpp"
 
 
@@ -45,9 +46,14 @@ void canvasManager::non_canvas_mouse_click() {
         case tool::Circle:
             non_canvas_mouse_click_circle_tool();
             break;
-        case tool::Polygon:
-            non_canvas_mouse_click_polygon_tool();
+        case tool::Selection:
+            non_canvas_mouse_click_selection_tool();
             break;
+        case tool::Window:
+            non_canvas_mouse_click_selection_window();
+        // case tool::Polygon:
+        //     non_canvas_mouse_click_polygon_tool();
+        //     break;
         default:
             break;
     }
@@ -62,32 +68,32 @@ void canvasManager::canvas_mouse_click_event(int local_x, int local_y) {
         case tool::Circle:
             canvas_mouse_click_circle_tool(local_x, local_y);
             break;
-        case tool::Polygon:
-            canvas_mouse_click_polygon_tool(local_x, local_y);
-            break;
+        // case tool::Polygon:
+        //     canvas_mouse_click_polygon_tool(local_x, local_y);
+        //     break;
         default:
             break;
     }
 }
 
-void canvasManager::escape_key_event() {
-    if (current_tool == tool::Polygon) {
-        escape_key_polygon_tool();
-    }
-}
+// void canvasManager::escape_key_event() {
+//     if (current_tool == tool::Polygon) {
+//         escape_key_polygon_tool();
+//     }
+// }
 
 
 // Draw
-bool canvasManager::consume_redrawn() {
+bool canvasManager::consume_dirty_shapes() {
     bool flag = false;
-    if (redrawn) {
+    if (dirty_shapes) {
         flag = true;
-        redrawn = false;
+        dirty_shapes = false;
     }
     return flag;
 }
 
-void canvasManager::redraw() {
+void canvasManager::redraw_shapes() {
     clear_pixel_buffer(buffer);
 
     for (const auto& line : lines) {
@@ -104,22 +110,10 @@ void canvasManager::redraw() {
         }
     }
 
-    for (const auto& poly : polygons) {
-        for (size_t i = 0; i < poly.vertices.size(); i++) {
-            const auto& v1 = poly.vertices[i];
-            const auto& v2 = poly.vertices[(i + 1) % poly.vertices.size()];
-            if (current_line_algorithm == lineAlgorithm::Bresenham) {
-                // draw_line_bresenham(buffer, v1.first, v1.second, v2.first, v2.second);
-            } else if (current_line_algorithm == lineAlgorithm::DDA) {
-                // draw_line_dda(buffer, v1.first, v1.second, v2.first, v2.second);
-            }
-        }
-    }
-
 }
 
 void canvasManager::clear_buffer() {
-    clear_pixel_buffer(buffer); //set as all white
+    clear_pixel_buffer(buffer);
 }
 
 
