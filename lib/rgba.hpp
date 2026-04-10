@@ -1,6 +1,5 @@
 #pragma once
 #include <cstdint>
-#include "screen_buffer.hpp"
 
 struct RGBA {
     uint8_t r=255;

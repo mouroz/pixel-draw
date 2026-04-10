@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <utility>
-
+#include <optional>
 #include <GL/gl.h>
 
 #include "opengl_utils.hpp"
@@ -13,7 +13,9 @@
 #include "enum_tool.hpp"
 #include "shapes/circle.hpp"
 #include "shapes/line.hpp"
+#include "shapes/square.hpp"
 #include "selection.hpp"
+#include "rgba.hpp"
 
 void clear_pixel_buffer(pixelBufferRGBA& buffer);
 void get_random_pixel_buffer(pixelBufferRGBA& buffer);
@@ -25,19 +27,24 @@ enum currentHeadbarWindow {
 
 class canvasManager {
 private:
+    const RGBA selectionBoxColor = colors::BLUE;
+    const RGBA boundingWindowColor = colors::GREEN;
     std::vector<line> lines;
     std::vector<circle> circles;
     std::vector<std::pair<int, int>> selected_pixels;
-    selectedShapes selected_shapes;
+
+
+
     
+
     bool is_tool_active = false;
     bool dirty_shapes = false;
+   
 
 
 
     void clear_buffer();
-    void redraw_shapes();
-
+    
     // Tool-specific handlers
     void canvas_mouse_click_line_tool(int x, int y);
     void canvas_mouse_hover_line_tool(int x, int y);
@@ -68,12 +75,19 @@ private:
     
 public:
     pixelBufferRGBA buffer;
-
     lineAlgorithm current_line_algorithm = lineAlgorithm::Bresenham;
     circleAlgorithm current_circle_algorithm = circleAlgorithm::Bresenham;
     polygonAlgorithm current_polygon_algorithm = polygonAlgorithm::Bresenham;
+    lineBoundWindowAlgorithm current_bounds_line_algorithm = lineBoundWindowAlgorithm::Cohen_Sutherland;
+    selectedShapes selected_shapes;
+
     currentHeadbarWindow current_window = currentHeadbarWindow::ToolsButtons;
     tool current_tool = tool::None;
+    std::optional<square> selectionSquare = std::nullopt;
+    std::optional<square> boundWindowSquare = std::nullopt;
+    bool bound_window = false;
+    void redraw_shapes();
+
     
     canvasManager(int w, int h);
     ~canvasManager() {}
@@ -84,5 +98,6 @@ public:
     void canvas_mouse_hover_event(int local_x, int local_y);
     void escape_key_event();
     bool consume_dirty_shapes();
+    void set_tool(tool new_tool);
 
 };

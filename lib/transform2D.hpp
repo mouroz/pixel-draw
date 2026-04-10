@@ -68,6 +68,7 @@ struct Transform2D {
         rotation_rad += t.rotation_rad;
         reflect_x = (t.toggle_reflect_x) ? !reflect_x : reflect_x;
         reflect_y = (t.toggle_reflect_y) ? !reflect_y : reflect_y;
+        dirty = true;
     }
 
     void translate(float dx, float dy) {

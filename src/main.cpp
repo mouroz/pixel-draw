@@ -1,6 +1,7 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_opengl.h>
 #include <GL/gl.h>
+#include <cmath>
 #include <iostream>
 #include <csignal>
 
@@ -14,7 +15,20 @@
 #include "canvas_manager.hpp"
 #include "enum_algorithm_selection.hpp"
 #include "enum_tool.hpp"
-#include "selection_data.hpp"
+#include "selection.hpp"
+#include "transform2D.hpp"
+
+namespace {
+    constexpr float pi_f = 3.14159265358979323846f;
+
+    inline float degrees_to_radians(float degrees) {
+        return degrees * (pi_f / 180.0f);
+    }
+
+    inline float radians_to_degrees(float radians) {
+        return radians * (180.0f / pi_f);
+    }
+}
 
 void draw_pixel_canvas(canvasManager& canvas, const GLuint texture) {
     ImVec2 avail = ImGui::GetContentRegionAvail();
@@ -95,6 +109,7 @@ void draw_pixel_canvas(canvasManager& canvas, const GLuint texture) {
 
         if (pixel_x >= 0 && pixel_x < width &&
             pixel_y >= 0 && pixel_y < height) {
+            canvas.canvas_mouse_hover_event(pixel_x, pixel_y);
 
             if (held) {
                 canvas.canvas_mouse_click_event(pixel_x, pixel_y);
@@ -111,10 +126,14 @@ void draw_pixel_canvas(canvasManager& canvas, const GLuint texture) {
         }
     }
 
+    if (!hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        canvas.non_canvas_mouse_click();
+    }
+
 }
 
 void draw_main_header(canvasManager& canvas) {
-     if (ImGui::BeginTable("buttons", 3, ImGuiTableFlags_SizingStretchSame)) {
+     if (ImGui::BeginTable("buttons", 4, ImGuiTableFlags_SizingStretchSame)) {
         ImVec2 size = ImVec2(-FLT_MIN, 0);
 
         ImGui::TableNextColumn();
@@ -134,13 +153,13 @@ void draw_main_header(canvasManager& canvas) {
                 bool condition = (algorithm == lineAlgorithm::DDA && selected);
                 if (ImGui::MenuItem("DDA", nullptr, condition, true)) {
                     canvas.current_line_algorithm = lineAlgorithm::DDA;
-                    canvas.current_tool = tool::Line; 
+                    canvas.set_tool(tool::Line);
                 }
                 
                 condition = (algorithm == lineAlgorithm::Bresenham && selected);
                 if (ImGui::MenuItem("Bresenham", nullptr, condition, true)) {
                     canvas.current_line_algorithm = lineAlgorithm::Bresenham;
-                    canvas.current_tool = tool::Line; 
+                    canvas.set_tool(tool::Line);
                 }
 
                 
@@ -163,9 +182,9 @@ void draw_main_header(canvasManager& canvas) {
                 auto algorithm = canvas.current_circle_algorithm;
 
                 bool condition = (algorithm == circleAlgorithm::Bresenham && selected);
-                if (ImGui::MenuItem("DDA", nullptr, condition, true)) {
+                if (ImGui::MenuItem("Bresenham", nullptr, condition, true)) {
                     canvas.current_circle_algorithm = circleAlgorithm::Bresenham;
-                    canvas.current_tool = tool::Circle; 
+                    canvas.set_tool(tool::Circle);
                 }
                 
                 ImGui::EndPopup(); 
@@ -175,7 +194,36 @@ void draw_main_header(canvasManager& canvas) {
         ImGui::TableNextColumn();
         {
             if (ImGui::Button("Selection", size)) {
-                canvas.current_tool = tool::Selection;
+                canvas.set_tool(tool::Selection);
+            }
+        }
+
+        ImGui::TableNextColumn();
+        {
+            bool selected = (canvas.current_tool == tool::Window);
+            if (selected)
+                ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+
+            if (ImGui::Button("Window", size)) ImGui::OpenPopup("window_popup");
+
+            if (selected) ImGui::PopStyleColor();
+
+            if (ImGui::BeginPopup("window_popup")) {
+                auto algorithm = canvas.current_bounds_line_algorithm;
+
+                bool condition = (algorithm == lineBoundWindowAlgorithm::Cohen_Sutherland && selected);
+                if (ImGui::MenuItem("Cohen-Sutherland", nullptr, condition, true)) {
+                    canvas.current_bounds_line_algorithm = lineBoundWindowAlgorithm::Cohen_Sutherland;
+                    canvas.set_tool(tool::Window);
+                }
+
+                condition = (algorithm == lineBoundWindowAlgorithm::Liang_Barsky && selected);
+                if (ImGui::MenuItem("Liang-Barsky", nullptr, condition, true)) {
+                    canvas.current_bounds_line_algorithm = lineBoundWindowAlgorithm::Liang_Barsky;
+                    canvas.set_tool(tool::Window);
+                }
+
+                ImGui::EndPopup();
             }
         }
 
@@ -183,26 +231,16 @@ void draw_main_header(canvasManager& canvas) {
     }
 }
 
-void draw_selection_header(canvasManager& canvas, selection& data) {
+void draw_selection_header(canvasManager& canvas, DeltaTransform2D& data) {
     if (ImGui::BeginTable("transform_header", 4, ImGuiTableFlags_SizingStretchSame)) {
-
         ImGui::TableNextRow();
 
         // Translate
         ImGui::TableNextColumn();
         {
             ImGui::Text("Translate");
-
             ImGui::PushItemWidth(-FLT_MIN);
-
-            ImGui::Text("X:");
-            ImGui::SameLine();
-            ImGui::InputInt("##tx", &data.tx);
-
-            ImGui::Text("Y:");
-            ImGui::SameLine();
-            ImGui::InputInt("##ty", &data.ty);
-
+            ImGui::InputFloat2("##translate", &data.translation.x);
             ImGui::PopItemWidth();
         }
 
@@ -210,19 +248,25 @@ void draw_selection_header(canvasManager& canvas, selection& data) {
         ImGui::TableNextColumn();
         { 
             ImGui::Text("Rotate Degrees");
-
+            float rotation_deg = radians_to_degrees(data.rotation_rad);
             ImGui::PushItemWidth(-FLT_MIN);
-            ImGui::InputFloat("##rot", &data.rotation);
+            if (ImGui::InputFloat("##rot", &rotation_deg)) {
+                data.rotation_rad = degrees_to_radians(rotation_deg);
+            }
             ImGui::PopItemWidth();
         }
 
-        // Reflect
+        // Scale / Reflect
         ImGui::TableNextColumn();
         {
-            ImGui::Text("Reflect");
+            ImGui::Text("Scale / Reflect");
 
-            ImGui::Checkbox("X", &data.reflect_x);
-            ImGui::Checkbox("Y", &data.reflect_y);
+            ImGui::PushItemWidth(-FLT_MIN);
+            ImGui::InputFloat2("##scale", &data.scale.x);
+            ImGui::PopItemWidth();
+
+            ImGui::Checkbox("Reflect X", &data.toggle_reflect_x);
+            ImGui::Checkbox("Reflect Y", &data.toggle_reflect_y);
         }
 
         // Actions
@@ -233,11 +277,19 @@ void draw_selection_header(canvasManager& canvas, selection& data) {
             ImVec2 size = ImVec2(-FLT_MIN, 0);
 
             if (ImGui::Button("Submit", size)) {
-                // apply transformation
+                canvas.selected_shapes.return_colors_to_black();
+                canvas.selected_shapes.apply_delta_transforms(data);
+                
+                canvas.current_window = currentHeadbarWindow::ToolsButtons;
+                canvas.selectionSquare.reset();
+                canvas.redraw_shapes();
             }
 
             if (ImGui::Button("Cancel", size)) {
-                // reset / exit mode
+                canvas.selected_shapes.return_colors_to_black();
+                canvas.current_window = currentHeadbarWindow::ToolsButtons;
+                canvas.selectionSquare.reset();
+                canvas.redraw_shapes();
             }
         }
 
@@ -273,7 +325,7 @@ int main() {
     auto canvas = canvasManager(W, H);
     auto texture = create_empty_texture(W, H);
     update_opengl_texture(texture, canvas.buffer);
-    selection op_transforms;
+    DeltaTransform2D op_transforms;
 
     while (running) {
         SDL_Event e;
@@ -281,6 +333,10 @@ int main() {
             ImGui_ImplSDL2_ProcessEvent(&e); // get events from SDL
             if (e.type == SDL_QUIT) {
                 goto end;
+            }
+
+            if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) {
+                canvas.escape_key_event();
             }
         }
 
@@ -302,7 +358,7 @@ int main() {
             ImGui::TableNextRow(ImGuiTableRowFlags_None, 1.0f);
             ImGui::TableNextColumn();  
             {
-                if (canvas.current_tool == tool::Selection) 
+                if (canvas.current_window == currentHeadbarWindow::SelectionSubmit) 
                     draw_selection_header(canvas, op_transforms);
                 else draw_main_header(canvas);
             }

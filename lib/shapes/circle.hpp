@@ -1,11 +1,13 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <vector>
 #include <glm/glm.hpp>
 
 #include "transform2D.hpp"
 #include "enum_algorithm_selection.hpp"
-
+#include "rgba.hpp"
 
 struct circle {
     private:
@@ -24,6 +26,7 @@ struct circle {
     float r = 1.0f;
     glm::ivec2 p_world = {0, 0};
     float r_world = 1.0f;
+    RGBA color = colors::BLACK;
 
     circleAlgorithm algorithm = circleAlgorithm::Bresenham;
 
@@ -34,6 +37,8 @@ struct circle {
         : r(static_cast<float>(std::max(1, radius))), algorithm(algo)
     {
         transform.set_translation(static_cast<float>(x), static_cast<float>(y));
+        p_world = raster_world_center();
+        r_world = static_cast<float>(std::max(1, radius));
     }
 
     void updateDeltaTransform(DeltaTransform2D& t) {
@@ -44,5 +49,3 @@ struct circle {
 
  
 };
-
-

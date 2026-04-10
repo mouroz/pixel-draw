@@ -5,7 +5,7 @@
 
 #include "transform2D.hpp"
 #include "enum_algorithm_selection.hpp"
-
+#include "rgba.hpp"
 
 enum lineCenteringOptions {
     Center,
@@ -32,6 +32,7 @@ struct line {
     glm::ivec2 p1_world {0.0, 0.0};
     glm::ivec2 p2_world {0.0, 0.0};
 
+    RGBA color = colors::BLACK;
     
     lineAlgorithm algorithm = lineAlgorithm::Bresenham;
 

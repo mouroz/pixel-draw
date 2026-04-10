@@ -22,8 +22,10 @@ struct selectedShapes {
         std::vector<line>& global_lines,
         std::vector<circle>& global_circles
     ) {
+        return_colors_to_black();
         lines.clear();
         circles.clear();
+
         for (auto& line : global_lines) {
             int line_xmax = std::max(line.p1_world.x, line.p2_world.x);
             int line_xmin = std::min(line.p1_world.x, line.p2_world.x);
@@ -33,7 +35,10 @@ struct selectedShapes {
             bool flag = (line_xmax > xmax || line_xmin < xmin || 
                 line_ymax > ymax || line_ymin < ymin);
 
-            if (!flag) lines.push_back(&line);
+            if (!flag) {
+                line.color = colors::RED;
+                lines.push_back(&line);
+            }
         }
 
         for (auto& circle : global_circles) {
@@ -46,9 +51,13 @@ struct selectedShapes {
             bool flag = (circle_xmax > xmax || circle_xmin < xmin || 
                 circle_ymax > ymax || circle_ymin < ymin);
 
-            if (!flag) circles.push_back(&circle);
+            if (!flag) {
+                circle.color = colors::RED;
+                circles.push_back(&circle);
+            }
         }
     }
+
 
     void apply_delta_transforms(DeltaTransform2D& t) {
         for (const auto& line : lines) {
@@ -58,6 +67,17 @@ struct selectedShapes {
         for (const auto& circle : circles) {
             circle->updateDeltaTransform(t);
         }
+
+    }
+
+    void return_colors_to_black() {
+        for (const auto& line : lines) {
+            line->color = colors::BLACK;
+        }
+
+        for (const auto& circle : circles) {
+            circle->color = colors::BLACK;
+        }
     }
 };
 
@@ -65,7 +85,7 @@ struct selectedShapes {
 
 // Temporary square for selections. Since it must not be stored, transforms are not used
 // Vertexes are not checked against being out of bounds
-void paint_selection_box(
+inline void paint_selection_box(
     pixelBufferRGBA& buffer, 
     int x1, 
     int y1, 

@@ -13,6 +13,11 @@ enum struct polygonAlgorithm {
     Bresenham
 };
 
+enum struct lineBoundWindowAlgorithm {
+    Cohen_Sutherland,
+    Liang_Barsky
+};
+
 enum struct windowLineAlgorithm {
     CohenSutherland,
     LiangBarsky
